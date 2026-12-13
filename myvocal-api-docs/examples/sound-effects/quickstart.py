@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """MyVocal Sound Effects quickstart (Python, standard library only).
 
-Creates one sound effect from text, polls that task, and saves the MP3.
-No quote is required. A lost create response is recovered with the original
-Idempotency-Key. The state file stores that key and a hash of the body, not
-the API key or the text.
+Each run creates one sound effect with a new Idempotency-Key, polls that task,
+and saves the MP3. No quote is required. If the create response is lost, the
+same key is used to read the original task. The create request is not sent again.
 
 Environment:
     MYVOCAL_API_KEY            required
@@ -21,7 +20,6 @@ Environment:
 Exit codes: 0 = MP3 saved; 1 = API or media error; 2 = wait expired.
 """
 
-import hashlib
 import json
 import os
 import secrets
@@ -74,31 +72,12 @@ class Config:
         os.makedirs(self.output, exist_ok=True)
 
     @property
-    def state_path(self):
-        return os.path.join(self.output, "sound_effect_state.json")
-
-    @property
     def audio_path(self):
         return os.path.join(self.output, "sound-effect.mp3")
 
 
-def load_state(path):
-    if not os.path.exists(path):
-        return None
-    with open(path, "r", encoding="utf-8") as handle:
-        return json.load(handle)
-
-
-def save_state(path, state):
-    temporary = path + ".tmp"
-    with open(temporary, "w", encoding="utf-8") as handle:
-        json.dump(state, handle, indent=2)
-        handle.write("\n")
-    os.replace(temporary, path)
-
-
 def request(config, method, path, payload=None, idempotency_key=None):
-    data = None if payload is None else json.dumps(payload).encode("utf-8")
+    data = None if payload is None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
     headers = {"accessKey": config.api_key, "Accept": "application/json, audio/mpeg"}
     if data is not None:
         headers["Content-Type"] = "application/json"
@@ -127,26 +106,24 @@ def request(config, method, path, payload=None, idempotency_key=None):
     return content_type, content
 
 
-def create_or_recover(config, state, body):
+def create(config, body, idempotency_key):
     try:
-        kind, parsed = request(config, "POST", PREFIX + "/generations", body, state["idempotencyKey"])
+        kind, parsed = request(config, "POST", PREFIX + "/generations", body, idempotency_key)
     except ApiError as failure:
         if not str(failure).startswith("request failed:"):
             raise
-        encoded = urllib.parse.quote(state["idempotencyKey"], safe="")
+        encoded = urllib.parse.quote(idempotency_key, safe="")
         kind, parsed = request(config, "GET", PREFIX + "/requests/" + encoded)
     if kind != "json":
         raise ApiError("creation returned non-JSON")
-    generation = parsed["data"]
-    state["generationId"] = generation["id"]
-    save_state(config.state_path, state)
-    return generation
+    return parsed["data"]
 
 
 def poll(config, generation_id):
     deadline = time.monotonic() + config.max_wait
+    encoded = urllib.parse.quote(generation_id, safe="")
     while True:
-        kind, parsed = request(config, "GET", PREFIX + "/generations/" + urllib.parse.quote(generation_id, safe=""))
+        kind, parsed = request(config, "GET", PREFIX + "/generations/" + encoded)
         if kind != "json":
             raise ApiError("status returned non-JSON")
         data = parsed["data"]
@@ -154,7 +131,8 @@ def poll(config, generation_id):
         if status == "SUCCEEDED":
             return data
         if status == "FAILED":
-            raise ApiError("FAILED errorCode=%s financialState=%s" % (data.get("errorCode"), data.get("financialState")))
+            raise ApiError("FAILED errorCode=%s financialState=%s" % (
+                data.get("errorCode"), data.get("financialState")))
         if time.monotonic() >= deadline:
             raise TimeoutError(generation_id)
         time.sleep(config.poll)
@@ -177,27 +155,22 @@ def download(config, generation_id):
         raise ApiError("download HTTP %s" % status)
     if "audio/mpeg" not in content_type.lower():
         raise ApiError("download content type %s is not audio/mpeg" % content_type)
-    with open(config.audio_path, "wb") as handle:
+    temporary = config.audio_path + ".part"
+    with open(temporary, "wb") as handle:
         handle.write(content)
+    os.replace(temporary, config.audio_path)
     return config.audio_path
 
 
 def main():
     config = Config()
-    body = build_body()
-    digest = hashlib.sha256(json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
-    state = load_state(config.state_path)
-    if state is None:
-        state = {"idempotencyKey": secrets.token_hex(16), "bodySha256": digest, "generationId": None}
-        save_state(config.state_path, state)
-    elif state.get("bodySha256") != digest:
-        raise SystemExit("The saved Idempotency-Key is bound to a different request body")
+    idempotency_key = secrets.token_hex(16)
     try:
-        generation = {"id": state["generationId"]} if state.get("generationId") else create_or_recover(config, state, body)
+        generation = create(config, build_body(), idempotency_key)
         ready = poll(config, generation["id"])
         saved = download(config, ready["id"])
     except TimeoutError:
-        print("Timed out waiting for %s" % state.get("generationId"), file=sys.stderr)
+        print("Timed out waiting for the generation", file=sys.stderr)
         return EXIT_TIMEOUT
     except ApiError as failure:
         print(failure, file=sys.stderr)

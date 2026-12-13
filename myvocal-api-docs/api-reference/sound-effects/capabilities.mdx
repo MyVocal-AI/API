@@ -1,48 +1,26 @@
 ---
 title: "Get capabilities"
 api: "GET https://api.myvocal.ai/sound_clone/api/v1/sound-effects/capabilities"
-description: "Check your plan, available Characters and rates."
 ---
 
 Check your plan, available Characters and rates.
 
-`GET /sound_clone/api/v1/sound-effects/capabilities`
-
-### Header
-
 <ParamField header="accessKey" type="string" required>
-  Your API key. See [Authentication](/api-reference/authentication).
 </ParamField>
 
-### Response `data`
-
-<ResponseField name="planKey" type="string">
-  `FREE`, `STANDARD`, `POPULAR`, `PRO`, `GROWTH` or `BUSINESS`.
-</ResponseField>
-
-<ResponseField name="availableCharacters" type="number">
-  Characters available to this account.
-</ResponseField>
-
-<ResponseField name="rateVersion" type="string">
-  `sfx-v1`.
-</ResponseField>
-
-<ResponseField name="autoCharacters" type="number">
-  Fixed Character price of one automatic-duration generation.
-</ResponseField>
-
-<ResponseField name="manualCharactersPerSecond" type="number">
-  Character price per requested second. The generation total is rounded up once.
-</ResponseField>
-
-<ResponseField name="defaults" type="object">
-  `durationMode` string `AUTO`, `durationSeconds` null, `loop` boolean `false`, `promptInfluence` number `0.35`.
-</ResponseField>
-
-<ResponseField name="limits" type="object">
-  `minDurationSeconds` number `0.5`, `maxDurationSeconds` number `30`, `minPromptInfluence` number `0`, `maxPromptInfluence` number `1`.
-</ResponseField>
+<ResponseField name="planKey" type="FREE | STANDARD | POPULAR | PRO | GROWTH | BUSINESS" />
+<ResponseField name="availableCharacters" type="number" />
+<ResponseField name="rateVersion" type="sfx-v1" />
+<ResponseField name="autoCharacters" type="number" />
+<ResponseField name="manualCharactersPerSecond" type="number" />
+<ResponseField name="defaults.durationMode" type="AUTO" />
+<ResponseField name="defaults.durationSeconds" type="null" />
+<ResponseField name="defaults.loop" type="boolean" />
+<ResponseField name="defaults.promptInfluence" type="number" />
+<ResponseField name="limits.minDurationSeconds" type="number" />
+<ResponseField name="limits.maxDurationSeconds" type="number" />
+<ResponseField name="limits.minPromptInfluence" type="number" />
+<ResponseField name="limits.maxPromptInfluence" type="number" />
 
 <RequestExample>
 
@@ -81,8 +59,11 @@ curl --location 'https://api.myvocal.ai/sound_clone/api/v1/sound-effects/capabil
 }
 ```
 
+```json 200
+{
+  "code": 401,
+  "message": "Key verification failed"
+}
+```
+
 </ResponseExample>
-
-### Common errors
-
-A missing or invalid `accessKey` is HTTP 200 with `code` 401 and `message` `Key verification failed`. There is no `data` field.

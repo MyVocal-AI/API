@@ -14,6 +14,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 STUB = os.path.join(HERE, "stub_server.py")
 MP3 = os.path.join(HERE, "..", "_stub", "fixtures", "sample.mp3")
+LIST = "/sound_clone/api/v1/sound-effects/generations"
 
 
 def free_port():
@@ -35,39 +36,34 @@ def wait_until(url):
     raise RuntimeError("stub did not start")
 
 
-def run(command, output, key, extra=None):
+def run(command, output, key, text):
     env = os.environ.copy()
     env.update({
         "MYVOCAL_API_KEY": key,
         "MYVOCAL_API_BASE_URL": BASE,
         "MYVOCAL_OUTPUT_DIR": output,
-        "MYVOCAL_TEXT": "Soft rain on a window, no voices.",
+        "MYVOCAL_TEXT": text,
         "MYVOCAL_MAX_WAIT_SECONDS": "10",
         "MYVOCAL_POLL_SECONDS": "0.05",
         "MYVOCAL_REQUEST_TIMEOUT": "5",
     })
-    if extra:
-        env.update(extra)
     return subprocess.run(command, cwd=HERE, env=env, text=True, capture_output=True, timeout=30)
 
 
-def assert_saved(output, code, completed):
+def listing(key):
+    response = urllib.request.urlopen(urllib.request.Request(BASE + LIST, headers={"accessKey": key}))
+    payload = json.loads(response.read())
+    return payload, response.headers.get("X-Stub-Posts")
+
+
+def assert_audio(output, completed):
     audio = os.path.join(output, "sound-effect.mp3")
-    if code != 0 or not os.path.exists(audio):
+    if completed.returncode != 0 or not os.path.exists(audio):
         raise SystemExit("client failed\n%s\n%s" % (completed.stdout, completed.stderr))
     if open(audio, "rb").read() != open(MP3, "rb").read():
         raise SystemExit("saved bytes are not the fixture MP3")
-    state = json.load(open(os.path.join(output, "sound_effect_state.json"), encoding="utf-8"))
-    blob = json.dumps(state)
-    if "MYVOCAL_API_KEY" in blob or "Soft rain" in blob or "accessKey" in blob:
-        raise SystemExit("state file kept secret or customer text: %s" % blob)
-
-
-def assert_not_saved(output, completed):
-    if os.path.exists(os.path.join(output, "sound-effect.mp3")):
-        raise SystemExit("client saved a non-audio response\n%s" % completed.stderr)
-    if completed.returncode == 0:
-        raise SystemExit("client reported success for a failed download")
+    if os.path.exists(os.path.join(output, "sound_effect_state.json")):
+        raise SystemExit("a cross-run state file was written")
 
 
 def main():
@@ -85,31 +81,45 @@ def main():
         ]
         for name, command in clients:
             output = tempfile.mkdtemp(prefix="sfx-%s-" % name)
-            completed = run(command, output, "stub-happy")
-            assert_saved(output, 0, completed)
-            creates = json.loads(urllib.request.urlopen(
-                urllib.request.Request(BASE + "/sound_clone/api/v1/sound-effects/generations",
-                                       headers={"accessKey": "stub-happy"})).read())
+            key = "stub-seq-" + name
+            for index, text in enumerate(("rain", "wind", "rain"), start=1):
+                completed = run(command, output, key, text)
+                assert_audio(output, completed)
+                payload, posts = listing(key)
+                texts = [item["text"] for item in payload["data"]["items"]]
+                if texts != ["rain", "wind", "rain"][:index]:
+                    raise SystemExit("%s texts %s after %s" % (name, texts, text))
+                if posts != str(index):
+                    raise SystemExit("%s posts %s after run %s" % (name, posts, index))
+            print(name, "rain wind rain created", posts)
+
+            before = open(os.path.join(output, "sound-effect.mp3"), "rb").read()
+            failed = run(command, output, "stub-json-audio", "rain")
+            if failed.returncode == 0:
+                raise SystemExit("%s treated JSON audio as success" % name)
+            after = open(os.path.join(output, "sound-effect.mp3"), "rb").read()
+            if after != before:
+                raise SystemExit("%s JSON download replaced the saved MP3" % name)
             shutil.rmtree(output)
-            print(name, "saved", creates["data"]["total"], "visible")
+            print(name, "kept the saved MP3")
 
         dropped = tempfile.mkdtemp(prefix="sfx-drop-")
-        completed = run([sys.executable, "quickstart.py"], dropped, "stub-drop")
-        assert_saved(dropped, 0, completed)
-        listing = json.loads(urllib.request.urlopen(urllib.request.Request(
-            BASE + "/sound_clone/api/v1/sound-effects/generations",
-            headers={"accessKey": "stub-drop"})).read())
-        if listing["data"]["total"] != 1:
-            raise SystemExit("lost response created %s tasks" % listing["data"]["total"])
+        completed = run([sys.executable, "quickstart.py"], dropped, "stub-drop", "rain")
+        assert_audio(dropped, completed)
+        payload, posts = listing("stub-drop")
+        if payload["data"]["total"] != 1 or posts != "1":
+            raise SystemExit("lost response posted %s and stored %s" % (posts, payload["data"]["total"]))
+        if payload["data"]["items"][0]["text"] != "rain":
+            raise SystemExit("lost response changed the text")
         shutil.rmtree(dropped)
-        print("drop recovered one task")
+        print("drop looked up one task")
 
-        for key in ("stub-401", "stub-json-audio"):
-            output = tempfile.mkdtemp(prefix="sfx-fail-")
-            completed = run([sys.executable, "quickstart.py"], output, key)
-            assert_not_saved(output, completed)
-            shutil.rmtree(output)
-            print(key, "did not save mp3")
+        output = tempfile.mkdtemp(prefix="sfx-401-")
+        completed = run([sys.executable, "quickstart.py"], output, "stub-401", "rain")
+        if os.path.exists(os.path.join(output, "sound-effect.mp3")) or completed.returncode == 0:
+            raise SystemExit("401 saved an mp3")
+        shutil.rmtree(output)
+        print("401 did not save mp3")
     finally:
         proc.terminate()
         proc.wait(timeout=5)

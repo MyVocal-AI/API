@@ -41,13 +41,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def _session(self):
         key = self.headers.get("accessKey") or ""
-        return self.store.setdefault(key, {"items": {}, "by_request": {}, "reads": {}, "creates": 0, "dropped": False})
+        return self.store.setdefault(key, {
+            "items": {}, "by_request": {}, "reads": {}, "creates": 0, "posts": 0, "dropped": False})
 
-    def _send(self, payload, status=200, content_type="application/json"):
+    def _send(self, payload, status=200, content_type="application/json", extra=None):
         body = payload if isinstance(payload, bytes) else json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
+        for name, value in (extra or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(body)
 
@@ -112,7 +115,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == PREFIX + "/generations":
             return self._send({"code": 1, "message": "Success", "data": {
                 "page": 1, "pageSize": 20, "total": len(session["items"]),
-                "items": [self._view(item, "SUCCEEDED")["data"] for item in session["items"].values()]}})
+                "items": [self._view(item, "SUCCEEDED")["data"] for item in session["items"].values()]}},
+                extra={"X-Stub-Posts": str(session.get("posts", 0))})
         self._send({"code": -1, "message": None, "data": {"errorCode": "SFX_NOT_FOUND"}}, 404)
 
     def do_POST(self):
@@ -131,6 +135,7 @@ class Handler(BaseHTTPRequestHandler):
                 "durationSeconds": seconds, "totalCharacters": total}})
         if path != PREFIX + "/generations":
             return self._send({"code": -1, "message": None, "data": {"errorCode": "SFX_NOT_FOUND"}}, 404)
+        session["posts"] += 1
         request_id = self.headers.get("Idempotency-Key") or ""
         existing = session["by_request"].get(request_id)
         if existing:

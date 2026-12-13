@@ -1,28 +1,33 @@
 ---
 title: "Find a generation by request ID"
 api: "GET https://api.myvocal.ai/sound_clone/api/v1/sound-effects/requests/{clientRequestId}"
-description: "If you lose the creation response, use the original Idempotency-Key as clientRequestId to find your generation."
 ---
 
 If you lose the creation response, use the original Idempotency-Key as clientRequestId to find your generation.
 
-`GET /sound_clone/api/v1/sound-effects/requests/{clientRequestId}`
-
-### Header
-
 <ParamField header="accessKey" type="string" required>
-  Your API key. See [Authentication](/api-reference/authentication).
 </ParamField>
-
-### Path
 
 <ParamField path="clientRequestId" type="string" required>
-  The original `Idempotency-Key`, as one path segment. This read does not create or charge a generation.
 </ParamField>
 
-### Response `data`
-
-The same generation object as [Get a generation](/api-reference/sound-effects/getGeneration). Continue with that `id`.
+<ResponseField name="id" type="string" />
+<ResponseField name="clientRequestId" type="string" />
+<ResponseField name="status" type="QUEUED | RUNNING | VERIFYING | SUCCEEDED | FAILED" />
+<ResponseField name="financialState" type="RESERVED | SETTLED | RELEASED | REVIEW_REQUIRED" />
+<ResponseField name="text" type="string" />
+<ResponseField name="effectiveText" type="string | null" />
+<ResponseField name="durationMode" type="AUTO | MANUAL" />
+<ResponseField name="durationSeconds" type="number | null" />
+<ResponseField name="durationMs" type="number | null" />
+<ResponseField name="loop" type="boolean" />
+<ResponseField name="promptInfluence" type="number" />
+<ResponseField name="planKey" type="string" />
+<ResponseField name="rateVersion" type="sfx-v1" />
+<ResponseField name="reservedCharacters" type="number" />
+<ResponseField name="chargedCharacters" type="number" />
+<ResponseField name="errorCode" type="string | null" />
+<ResponseField name="createdAt" type="string" />
 
 <RequestExample>
 
@@ -62,9 +67,3 @@ curl --location 'https://api.myvocal.ai/sound_clone/api/v1/sound-effects/request
 ```
 
 </ResponseExample>
-
-### Common errors
-
-- `code` 401: the `accessKey` is missing or invalid. HTTP status is 200.
-- `data.errorCode` `SFX_NOT_FOUND`: this account has no generation for that request id.
-- `data.errorCode` `SFX_INPUT_INVALID`: the request id is blank or longer than 128 characters.

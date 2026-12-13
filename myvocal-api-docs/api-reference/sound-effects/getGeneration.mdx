@@ -1,28 +1,33 @@
 ---
 title: "Get a generation"
 api: "GET https://api.myvocal.ai/sound_clone/api/v1/sound-effects/generations/{id}"
-description: "Check status, durationMs and chargedCharacters. For QUEUED, RUNNING or VERIFYING, check the same id again. For FAILED, inspect errorCode and financialState."
 ---
 
 Check status, durationMs and chargedCharacters. For QUEUED, RUNNING or VERIFYING, check the same id again. For FAILED, inspect errorCode and financialState.
 
-`GET /sound_clone/api/v1/sound-effects/generations/{id}`
-
-### Header
-
 <ParamField header="accessKey" type="string" required>
-  Your API key. See [Authentication](/api-reference/authentication).
 </ParamField>
-
-### Path
 
 <ParamField path="id" type="string" required>
-  The generation `id` returned by create.
 </ParamField>
 
-### Response `data`
-
-The same generation object as create. `status` is `QUEUED`, `RUNNING`, `VERIFYING`, `SUCCEEDED` or `FAILED`. `financialState` is `RESERVED`, `SETTLED`, `RELEASED` or `REVIEW_REQUIRED`. `durationMs` is the finished audio length in milliseconds, or `null`. `chargedCharacters` is a number and equals `reservedCharacters` only when `financialState` is `SETTLED`. `effectiveText` is the text that was synthesized, or `null` while the task has not been prepared.
+<ResponseField name="id" type="string" />
+<ResponseField name="clientRequestId" type="string" />
+<ResponseField name="status" type="QUEUED | RUNNING | VERIFYING | SUCCEEDED | FAILED" />
+<ResponseField name="financialState" type="RESERVED | SETTLED | RELEASED | REVIEW_REQUIRED" />
+<ResponseField name="text" type="string" />
+<ResponseField name="effectiveText" type="string | null" />
+<ResponseField name="durationMode" type="AUTO | MANUAL" />
+<ResponseField name="durationSeconds" type="number | null" />
+<ResponseField name="durationMs" type="number | null" />
+<ResponseField name="loop" type="boolean" />
+<ResponseField name="promptInfluence" type="number" />
+<ResponseField name="planKey" type="string" />
+<ResponseField name="rateVersion" type="sfx-v1" />
+<ResponseField name="reservedCharacters" type="number" />
+<ResponseField name="chargedCharacters" type="number" />
+<ResponseField name="errorCode" type="string | null" />
+<ResponseField name="createdAt" type="string" />
 
 <RequestExample>
 
@@ -61,25 +66,30 @@ curl --location 'https://api.myvocal.ai/sound_clone/api/v1/sound-effects/generat
 }
 ```
 
-```json 200 Failed generation
+```json 200
 {
   "code": 1,
   "message": "Success",
   "data": {
     "id": "00000000-0000-4000-8000-000000000010",
+    "clientRequestId": "6f1c1f0e0b8a4d1e9c2a7b5d3e1f0842",
     "status": "FAILED",
     "financialState": "RELEASED",
+    "text": "Soft rain on a window, no voices.",
+    "effectiveText": null,
+    "durationMode": "AUTO",
+    "durationSeconds": null,
+    "durationMs": null,
+    "loop": false,
+    "promptInfluence": 0.35,
+    "planKey": "STANDARD",
+    "rateVersion": "sfx-v1",
+    "reservedCharacters": 280,
+    "chargedCharacters": 0,
     "errorCode": "SFX_PROVIDER_REJECTED",
-    "chargedCharacters": 0
+    "createdAt": "2026-12-13T04:00:00Z"
   }
 }
 ```
 
 </ResponseExample>
-
-### Common errors
-
-The read itself can succeed while `data.status` is `FAILED`. Then read `data.errorCode` and `data.financialState`. `RELEASED` means the reserved Characters were released. `REVIEW_REQUIRED` is not a completed refund.
-
-- `code` 401: the `accessKey` is missing or invalid. HTTP status is 200.
-- `data.errorCode` `SFX_NOT_FOUND`: the id is unknown, belongs to another account, or the generation was deleted.

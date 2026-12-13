@@ -2,16 +2,15 @@
 /**
  * MyVocal Sound Effects quickstart (Node.js 18+, no dependencies).
  *
- * Creates one sound effect from text, polls that task, and saves the MP3.
- * No quote is required. A lost create response is recovered with the original
- * Idempotency-Key. The state file stores that key and a hash of the body, not
- * the API key or the text.
+ * Each run creates one sound effect with a new Idempotency-Key, polls that task,
+ * and saves the MP3. No quote is required. If the create response is lost, the
+ * same key is used to read the original task. The create request is not sent again.
  *
  * Exit codes: 0 = MP3 saved; 1 = API or media error; 2 = wait expired.
  */
 
-import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const PREFIX = "/sound_clone/api/v1/sound-effects";
@@ -48,19 +47,7 @@ function fail(message, code = 1) {
 
 if (!config.apiKey) fail("MYVOCAL_API_KEY is required");
 mkdirSync(config.output, { recursive: true });
-const statePath = join(config.output, "sound_effect_state.json");
 const audioPath = join(config.output, "sound-effect.mp3");
-
-function saveState(state) {
-  const temporary = statePath + ".tmp";
-  writeFileSync(temporary, JSON.stringify(state, null, 2) + "\n");
-  renameSync(temporary, statePath);
-}
-
-function loadState() {
-  if (!existsSync(statePath)) return null;
-  return JSON.parse(readFileSync(statePath, "utf8"));
-}
 
 async function call(method, path, payload, idempotencyKey) {
   const headers = { accessKey: config.apiKey, Accept: "application/json, audio/mpeg" };
@@ -92,24 +79,23 @@ async function call(method, path, payload, idempotencyKey) {
   return { kind: contentType, bytes: Buffer.from(await response.arrayBuffer()) };
 }
 
-async function createOrRecover(state, body) {
+async function create(body, idempotencyKey) {
   let result;
   try {
-    result = await call("POST", PREFIX + "/generations", body, state.idempotencyKey);
+    result = await call("POST", PREFIX + "/generations", body, idempotencyKey);
   } catch (failure) {
     if (!String(failure.message).startsWith("request failed:")) throw failure;
-    result = await call("GET", PREFIX + "/requests/" + encodeURIComponent(state.idempotencyKey));
+    result = await call("GET", PREFIX + "/requests/" + encodeURIComponent(idempotencyKey));
   }
   if (result.kind !== "json") throw new Error("creation returned non-JSON");
-  state.generationId = result.parsed.data.id;
-  saveState(state);
   return result.parsed.data;
 }
 
 async function poll(id) {
   const deadline = Date.now() + config.maxWait * 1000;
+  const path = PREFIX + "/generations/" + encodeURIComponent(id);
   for (;;) {
-    const result = await call("GET", PREFIX + "/generations/" + encodeURIComponent(id));
+    const result = await call("GET", path);
     if (result.kind !== "json") throw new Error("status returned non-JSON");
     const data = result.parsed.data;
     if (data.status === "SUCCEEDED") return data;
@@ -130,22 +116,14 @@ async function download(id) {
   if (typeof result.kind !== "string" || !result.kind.toLowerCase().includes("audio/mpeg")) {
     throw new Error("download content type " + result.kind + " is not audio/mpeg");
   }
-  writeFileSync(audioPath, result.bytes);
+  const temporary = audioPath + ".part";
+  writeFileSync(temporary, result.bytes);
+  renameSync(temporary, audioPath);
   return audioPath;
 }
 
-const body = buildBody();
-const digest = createHash("sha256").update(JSON.stringify(body)).digest("hex");
-let state = loadState();
-if (!state) {
-  state = { idempotencyKey: randomBytes(16).toString("hex"), bodySha256: digest, generationId: null };
-  saveState(state);
-} else if (state.bodySha256 !== digest) {
-  fail("The saved Idempotency-Key is bound to a different request body");
-}
-
 try {
-  const generation = state.generationId ? { id: state.generationId } : await createOrRecover(state, body);
+  const generation = await create(buildBody(), randomBytes(16).toString("hex"));
   const ready = await poll(generation.id);
   console.log(await download(ready.id));
 } catch (failure) {
