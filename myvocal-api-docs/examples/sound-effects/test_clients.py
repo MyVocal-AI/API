@@ -114,12 +114,15 @@ def main():
         shutil.rmtree(dropped)
         print("drop looked up one task")
 
-        output = tempfile.mkdtemp(prefix="sfx-401-")
-        completed = run([sys.executable, "quickstart.py"], output, "stub-401", "rain")
-        if os.path.exists(os.path.join(output, "sound-effect.mp3")) or completed.returncode == 0:
-            raise SystemExit("401 saved an mp3")
-        shutil.rmtree(output)
-        print("401 did not save mp3")
+        for name, command in clients:
+            output = tempfile.mkdtemp(prefix="sfx-401-")
+            completed = run(command, output, "stub-401", "rain")
+            if os.path.exists(os.path.join(output, "sound-effect.mp3")) or completed.returncode == 0:
+                raise SystemExit("%s 401 saved an mp3\n%s" % (name, completed.stderr))
+            if "code=401" not in completed.stderr or "creation returned non-JSON" in completed.stderr:
+                raise SystemExit("%s auth error: %s" % (name, completed.stderr))
+            shutil.rmtree(output)
+            print(name, "reported code 401")
     finally:
         proc.terminate()
         proc.wait(timeout=5)

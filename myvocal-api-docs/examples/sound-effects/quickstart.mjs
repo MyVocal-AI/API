@@ -67,37 +67,30 @@ async function call(method, path, payload, idempotencyKey) {
   if (response.status < 200 || response.status >= 300) {
     throw new Error("HTTP " + response.status);
   }
-  const contentType = response.headers.get("content-type") || "";
-  if (contentType.toLowerCase().includes("json")) {
-    const parsed = await response.json();
-    if (parsed.code !== 1) {
-      const detail = parsed.data || {};
-      throw new Error("code=" + parsed.code + " errorCode=" + detail.errorCode);
-    }
-    return { kind: "json", parsed };
+  const parsed = await response.json();
+  if (parsed.code !== 1) {
+    const detail = parsed.data || {};
+    throw new Error("code=" + parsed.code + " errorCode=" + detail.errorCode);
   }
-  return { kind: contentType, bytes: Buffer.from(await response.arrayBuffer()) };
+  return parsed;
 }
 
 async function create(body, idempotencyKey) {
-  let result;
+  let parsed;
   try {
-    result = await call("POST", PREFIX + "/generations", body, idempotencyKey);
+    parsed = await call("POST", PREFIX + "/generations", body, idempotencyKey);
   } catch (failure) {
     if (!String(failure.message).startsWith("request failed:")) throw failure;
-    result = await call("GET", PREFIX + "/requests/" + encodeURIComponent(idempotencyKey));
+    parsed = await call("GET", PREFIX + "/requests/" + encodeURIComponent(idempotencyKey));
   }
-  if (result.kind !== "json") throw new Error("creation returned non-JSON");
-  return result.parsed.data;
+  return parsed.data;
 }
 
 async function poll(id) {
   const deadline = Date.now() + config.maxWait * 1000;
   const path = PREFIX + "/generations/" + encodeURIComponent(id);
   for (;;) {
-    const result = await call("GET", path);
-    if (result.kind !== "json") throw new Error("status returned non-JSON");
-    const data = result.parsed.data;
+    const data = (await call("GET", path)).data;
     if (data.status === "SUCCEEDED") return data;
     if (data.status === "FAILED") {
       throw new Error("FAILED errorCode=" + data.errorCode + " financialState=" + data.financialState);
@@ -112,12 +105,24 @@ async function poll(id) {
 }
 
 async function download(id) {
-  const result = await call("GET", PREFIX + "/generations/" + encodeURIComponent(id) + "/audio");
-  if (typeof result.kind !== "string" || !result.kind.toLowerCase().includes("audio/mpeg")) {
-    throw new Error("download content type " + result.kind + " is not audio/mpeg");
+  let response;
+  try {
+    response = await fetch(config.base + PREFIX + "/generations/" + encodeURIComponent(id) + "/audio", {
+      headers: { accessKey: config.apiKey, Accept: "audio/mpeg, application/json" },
+      signal: AbortSignal.timeout(config.timeout),
+    });
+  } catch (failure) {
+    throw new Error("download failed: " + failure.message);
+  }
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error("download HTTP " + response.status);
+  }
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("audio/mpeg")) {
+    throw new Error("download content type " + contentType + " is not audio/mpeg");
   }
   const temporary = audioPath + ".part";
-  writeFileSync(temporary, result.bytes);
+  writeFileSync(temporary, Buffer.from(await response.arrayBuffer()));
   renameSync(temporary, audioPath);
   return audioPath;
 }

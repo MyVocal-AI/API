@@ -2,7 +2,7 @@
 """Local stand-in for the Sound Effects API. It does not call MyVocal or a provider.
 
 Keys:
-    stub-401         HTTP 200 with code 401
+    stub-401         HTTP 200 with {"code":401,"message":"Key verification failed"} and no Content-Type
     stub-drop        the first create response is dropped after the task is stored
     stub-json-audio  the audio URL returns JSON instead of MP3
     anything else    create, poll once as QUEUED, then SUCCEEDED, then MP3
@@ -55,7 +55,11 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _denied(self):
-        self._send({"code": 401, "message": "Key verification failed"})
+        body = json.dumps({"code": 401, "message": "Key verification failed"}).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def _read_json(self):
         length = int(self.headers.get("Content-Length") or "0")
