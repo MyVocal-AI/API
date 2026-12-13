@@ -181,6 +181,34 @@
     <lastmod>2026-11-08T13:21:42+08:00</lastmod>
   </url>
   <url>
+    <loc>https://docs.myvocal.ai/api-reference/sound-effects/capabilities</loc>
+    <lastmod>2026-12-13T15:33:09+08:00</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.myvocal.ai/api-reference/sound-effects/createGeneration</loc>
+    <lastmod>2026-12-13T15:33:09+08:00</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.myvocal.ai/api-reference/sound-effects/download</loc>
+    <lastmod>2026-12-13T15:33:09+08:00</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.myvocal.ai/api-reference/sound-effects/findByRequest</loc>
+    <lastmod>2026-12-13T15:33:09+08:00</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.myvocal.ai/api-reference/sound-effects/getGeneration</loc>
+    <lastmod>2026-12-13T15:33:09+08:00</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.myvocal.ai/api-reference/sound-effects/listGenerations</loc>
+    <lastmod>2026-12-13T15:33:09+08:00</lastmod>
+  </url>
+  <url>
+    <loc>https://docs.myvocal.ai/api-reference/sound-effects/quotes</loc>
+    <lastmod>2026-12-13T15:33:09+08:00</lastmod>
+  </url>
+  <url>
     <loc>https://docs.myvocal.ai/api-reference/stt/capabilities</loc>
     <lastmod>2026-10-06T14:43:28+08:00</lastmod>
   </url>
@@ -329,6 +357,10 @@
     <lastmod>2026-10-06T14:43:28+08:00</lastmod>
   </url>
   <url>
+    <loc>https://docs.myvocal.ai/guides/sound-effects-quickstart</loc>
+    <lastmod>2026-12-13T15:33:09+08:00</lastmod>
+  </url>
+  <url>
     <loc>https://docs.myvocal.ai/guides/stt-availability</loc>
     <lastmod>2026-10-06T14:43:28+08:00</lastmod>
   </url>
@@ -346,7 +378,7 @@
   </url>
   <url>
     <loc>https://docs.myvocal.ai/introduction</loc>
-    <lastmod>2026-11-08T13:21:42+08:00</lastmod>
+    <lastmod>2026-12-13T15:33:09+08:00</lastmod>
   </url>
   <url>
     <loc>https://docs.myvocal.ai/quickstart</loc>
