@@ -1,0 +1,90 @@
+---
+title: "Estimate cost"
+api: "POST https://api.myvocal.ai/sound_clone/api/v1/sound-effects/quotes"
+description: "Estimate the cost without reserving Characters. The rate at creation applies."
+---
+
+Estimate the cost without reserving Characters. The rate at creation applies.
+
+`POST /sound_clone/api/v1/sound-effects/quotes`
+
+### Header
+
+<ParamField header="accessKey" type="string" required>
+  Your API key. See [Authentication](/api-reference/authentication).
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  `application/json`.
+</ParamField>
+
+### Body
+
+<ParamField body="durationSeconds" type="number">
+  Omit the field, or send `null`, for automatic duration. Otherwise send a number from 0.5 to 30. This call does not reserve Characters and does not return an id to send later.
+</ParamField>
+
+### Response `data`
+
+<ResponseField name="planKey" type="string">
+  Plan used for this estimate.
+</ResponseField>
+
+<ResponseField name="rateVersion" type="string">
+  `sfx-v1`.
+</ResponseField>
+
+<ResponseField name="durationMode" type="string">
+  `AUTO` or `MANUAL`.
+</ResponseField>
+
+<ResponseField name="durationSeconds" type="number">
+  The requested seconds, or `null` for automatic duration.
+</ResponseField>
+
+<ResponseField name="totalCharacters" type="number">
+  Estimated Characters. A Standard automatic generation is 280. A Standard 10-second generation is 560.
+</ResponseField>
+
+<RequestExample>
+
+```bash
+curl --location 'https://api.myvocal.ai/sound_clone/api/v1/sound-effects/quotes' \
+--header 'accessKey: <your_api_key>' \
+--header 'Content-Type: application/json' \
+--data '{"durationSeconds":10}'
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200 Success
+{
+  "code": 1,
+  "message": "Success",
+  "data": {
+    "planKey": "STANDARD",
+    "rateVersion": "sfx-v1",
+    "durationMode": "MANUAL",
+    "durationSeconds": 10,
+    "totalCharacters": 560
+  }
+}
+```
+
+```json 200 Fail
+{
+  "code": -1,
+  "message": null,
+  "data": { "errorCode": "SFX_INPUT_INVALID" }
+}
+```
+
+</ResponseExample>
+
+### Common errors
+
+- `code` 401: the `accessKey` is missing or invalid. HTTP status is 200.
+- `data.errorCode` `SFX_INPUT_INVALID`: `durationSeconds` is outside 0.5–30.
+- `data.errorCode` `SFX_ENTITLEMENT_UNRESOLVED` or `SFX_PLAN_UNPRICED`: the account rate cannot be priced.

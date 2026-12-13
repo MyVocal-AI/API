@@ -1,0 +1,72 @@
+---
+title: "Download audio"
+api: "GET https://api.myvocal.ai/sound_clone/api/v1/sound-effects/generations/{id}/audio"
+description: "Download the MP3 for a successful generation. Repeated downloads are free. Check for audio/mpeg before saving the file."
+---
+
+Download the MP3 for a successful generation. Repeated downloads are free. Check for audio/mpeg before saving the file.
+
+`GET /sound_clone/api/v1/sound-effects/generations/{id}/audio`
+
+### Header
+
+<ParamField header="accessKey" type="string" required>
+  Your API key. See [Authentication](/api-reference/authentication).
+</ParamField>
+
+### Path
+
+<ParamField path="id" type="string" required>
+  The generation `id`. The generation must be `SUCCEEDED` and `SETTLED`.
+</ParamField>
+
+### Response
+
+<ResponseField name="Content-Type" type="string">
+  `audio/mpeg` when the file is returned. A failure is JSON, even when the HTTP status is 200.
+</ResponseField>
+
+<ResponseField name="Content-Disposition" type="string">
+  `attachment; filename="MyVocal-Sound-Effect-{id}.mp3"`.
+</ResponseField>
+
+<ResponseField name="Body" type="string">
+  MP3 bytes. Save the body only after `Content-Type` contains `audio/mpeg`.
+</ResponseField>
+
+<RequestExample>
+
+```bash
+curl --location 'https://api.myvocal.ai/sound_clone/api/v1/sound-effects/generations/00000000-0000-4000-8000-000000000010/audio' \
+--header 'accessKey: <your_api_key>' \
+--header 'Accept: audio/mpeg, application/json' \
+--dump-header - \
+--output sound-effect.mp3
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```text 200 Success
+Content-Type: audio/mpeg
+Content-Disposition: attachment; filename="MyVocal-Sound-Effect-00000000-0000-4000-8000-000000000010.mp3"
+
+(MP3 bytes)
+```
+
+```json 200 Fail
+{
+  "code": -1,
+  "message": null,
+  "data": { "errorCode": "SFX_NOT_FOUND" }
+}
+```
+
+</ResponseExample>
+
+### Common errors
+
+- `code` 401: the `accessKey` is missing or invalid. HTTP status is 200. Do not save that JSON as an MP3.
+- `data.errorCode` `SFX_NOT_FOUND`: the audio is not available for this account.
+- `data.errorCode` `SFX_MEDIA_UNAVAILABLE`: the file cannot be read. The generation is not charged again.

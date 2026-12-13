@@ -1,0 +1,85 @@
+---
+title: "Get a generation"
+api: "GET https://api.myvocal.ai/sound_clone/api/v1/sound-effects/generations/{id}"
+description: "Check status, durationMs and chargedCharacters. For QUEUED, RUNNING or VERIFYING, check the same id again. For FAILED, inspect errorCode and financialState."
+---
+
+Check status, durationMs and chargedCharacters. For QUEUED, RUNNING or VERIFYING, check the same id again. For FAILED, inspect errorCode and financialState.
+
+`GET /sound_clone/api/v1/sound-effects/generations/{id}`
+
+### Header
+
+<ParamField header="accessKey" type="string" required>
+  Your API key. See [Authentication](/api-reference/authentication).
+</ParamField>
+
+### Path
+
+<ParamField path="id" type="string" required>
+  The generation `id` returned by create.
+</ParamField>
+
+### Response `data`
+
+The same generation object as create. `status` is `QUEUED`, `RUNNING`, `VERIFYING`, `SUCCEEDED` or `FAILED`. `financialState` is `RESERVED`, `SETTLED`, `RELEASED` or `REVIEW_REQUIRED`. `durationMs` is the finished audio length in milliseconds, or `null`. `chargedCharacters` is a number and equals `reservedCharacters` only when `financialState` is `SETTLED`. `effectiveText` is the text that was synthesized, or `null` while the task has not been prepared.
+
+<RequestExample>
+
+```bash
+curl --location 'https://api.myvocal.ai/sound_clone/api/v1/sound-effects/generations/00000000-0000-4000-8000-000000000010' \
+--header 'accessKey: <your_api_key>'
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200 Success
+{
+  "code": 1,
+  "message": "Success",
+  "data": {
+    "id": "00000000-0000-4000-8000-000000000010",
+    "clientRequestId": "6f1c1f0e0b8a4d1e9c2a7b5d3e1f0842",
+    "status": "SUCCEEDED",
+    "financialState": "SETTLED",
+    "text": "Soft rain on a window, no voices.",
+    "effectiveText": "Soft rain on a window, no voices.",
+    "durationMode": "AUTO",
+    "durationSeconds": null,
+    "durationMs": 1234,
+    "loop": false,
+    "promptInfluence": 0.35,
+    "planKey": "STANDARD",
+    "rateVersion": "sfx-v1",
+    "reservedCharacters": 280,
+    "chargedCharacters": 280,
+    "errorCode": null,
+    "createdAt": "2026-12-13T04:00:00Z"
+  }
+}
+```
+
+```json 200 Failed generation
+{
+  "code": 1,
+  "message": "Success",
+  "data": {
+    "id": "00000000-0000-4000-8000-000000000010",
+    "status": "FAILED",
+    "financialState": "RELEASED",
+    "errorCode": "SFX_PROVIDER_REJECTED",
+    "chargedCharacters": 0
+  }
+}
+```
+
+</ResponseExample>
+
+### Common errors
+
+The read itself can succeed while `data.status` is `FAILED`. Then read `data.errorCode` and `data.financialState`. `RELEASED` means the reserved Characters were released. `REVIEW_REQUIRED` is not a completed refund.
+
+- `code` 401: the `accessKey` is missing or invalid. HTTP status is 200.
+- `data.errorCode` `SFX_NOT_FOUND`: the id is unknown, belongs to another account, or the generation was deleted.

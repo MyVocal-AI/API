@@ -1,0 +1,103 @@
+---
+title: "Generate a sound effect"
+api: "POST https://api.myvocal.ai/sound_clone/api/v1/sound-effects/generations"
+description: "Submit text to create one sound effect. Use a new Idempotency-Key for each new generation."
+---
+
+Submit text to create one sound effect. Use a new Idempotency-Key for each new generation.
+
+`POST /sound_clone/api/v1/sound-effects/generations`
+
+### Header
+
+<ParamField header="accessKey" type="string" required>
+  Your API key. See [Authentication](/api-reference/authentication).
+</ParamField>
+
+<ParamField header="Idempotency-Key" type="string" required>
+  One request id, up to 128 characters. The same key and the same body return the original generation. The same key with a different body returns `SFX_IDEMPOTENCY_CONFLICT` and does not change the original. `X-Request-Id` is a separate trace header and is not this id.
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  `application/json`.
+</ParamField>
+
+### Body
+
+<ParamField body="text" type="string" required>
+  The sound description. It is stored and sent as written.
+</ParamField>
+
+<ParamField body="durationSeconds" type="number">
+  Omit the field, or send `null`, for automatic duration. Otherwise send a number from 0.5 to 30, including values such as 1.25.
+</ParamField>
+
+<ParamField body="loop" type="boolean">
+  Defaults to `false`. `true` is valid with automatic duration.
+</ParamField>
+
+<ParamField body="promptInfluence" type="number">
+  From 0 to 1. Defaults to 0.35. `0` is valid.
+</ParamField>
+
+### Response `data`
+
+The generation object. `status` is `QUEUED` when the task is accepted. `financialState` is `RESERVED`. `reservedCharacters` is a number. `chargedCharacters` is 0 until the task is `SETTLED`. `durationMs` and `effectiveText` are `null` until the audio is ready. `createdAt` is a UTC timestamp.
+
+<RequestExample>
+
+```bash
+curl --location 'https://api.myvocal.ai/sound_clone/api/v1/sound-effects/generations' \
+--header 'accessKey: <your_api_key>' \
+--header 'Content-Type: application/json' \
+--header 'Idempotency-Key: 6f1c1f0e0b8a4d1e9c2a7b5d3e1f0842' \
+--data '{"text":"Soft rain on a window, no voices."}'
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200 Success
+{
+  "code": 1,
+  "message": "Success",
+  "data": {
+    "id": "00000000-0000-4000-8000-000000000010",
+    "clientRequestId": "6f1c1f0e0b8a4d1e9c2a7b5d3e1f0842",
+    "status": "QUEUED",
+    "financialState": "RESERVED",
+    "text": "Soft rain on a window, no voices.",
+    "effectiveText": null,
+    "durationMode": "AUTO",
+    "durationSeconds": null,
+    "durationMs": null,
+    "loop": false,
+    "promptInfluence": 0.35,
+    "planKey": "STANDARD",
+    "rateVersion": "sfx-v1",
+    "reservedCharacters": 280,
+    "chargedCharacters": 0,
+    "errorCode": null,
+    "createdAt": "2026-12-13T04:00:00Z"
+  }
+}
+```
+
+```json 200 Fail
+{
+  "code": -1,
+  "message": null,
+  "data": { "errorCode": "SFX_IDEMPOTENCY_CONFLICT" }
+}
+```
+
+</ResponseExample>
+
+### Common errors
+
+- `code` 401: the `accessKey` is missing or invalid. HTTP status is 200.
+- `data.errorCode` `SFX_INPUT_INVALID`: `text` is blank, the idempotency key is missing, or a number is outside its range.
+- `data.errorCode` `SFX_IDEMPOTENCY_CONFLICT`: this key was already used for different content.
+- `data.errorCode` `SFX_INSUFFICIENT_CHARACTERS`: the account cannot reserve this generation. No audio is submitted.
+- `data.errorCode` `SFX_ENTITLEMENT_UNRESOLVED` or `SFX_PLAN_UNPRICED`: the account rate cannot be priced.

@@ -1,0 +1,70 @@
+---
+title: "Find a generation by request ID"
+api: "GET https://api.myvocal.ai/sound_clone/api/v1/sound-effects/requests/{clientRequestId}"
+description: "If you lose the creation response, use the original Idempotency-Key as clientRequestId to find your generation."
+---
+
+If you lose the creation response, use the original Idempotency-Key as clientRequestId to find your generation.
+
+`GET /sound_clone/api/v1/sound-effects/requests/{clientRequestId}`
+
+### Header
+
+<ParamField header="accessKey" type="string" required>
+  Your API key. See [Authentication](/api-reference/authentication).
+</ParamField>
+
+### Path
+
+<ParamField path="clientRequestId" type="string" required>
+  The original `Idempotency-Key`, as one path segment. This read does not create or charge a generation.
+</ParamField>
+
+### Response `data`
+
+The same generation object as [Get a generation](/api-reference/sound-effects/getGeneration). Continue with that `id`.
+
+<RequestExample>
+
+```bash
+curl --location 'https://api.myvocal.ai/sound_clone/api/v1/sound-effects/requests/6f1c1f0e0b8a4d1e9c2a7b5d3e1f0842' \
+--header 'accessKey: <your_api_key>'
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200 Success
+{
+  "code": 1,
+  "message": "Success",
+  "data": {
+    "id": "00000000-0000-4000-8000-000000000010",
+    "clientRequestId": "6f1c1f0e0b8a4d1e9c2a7b5d3e1f0842",
+    "status": "QUEUED",
+    "financialState": "RESERVED",
+    "text": "Soft rain on a window, no voices.",
+    "effectiveText": null,
+    "durationMode": "AUTO",
+    "durationSeconds": null,
+    "durationMs": null,
+    "loop": false,
+    "promptInfluence": 0.35,
+    "planKey": "STANDARD",
+    "rateVersion": "sfx-v1",
+    "reservedCharacters": 280,
+    "chargedCharacters": 0,
+    "errorCode": null,
+    "createdAt": "2026-12-13T04:00:00Z"
+  }
+}
+```
+
+</ResponseExample>
+
+### Common errors
+
+- `code` 401: the `accessKey` is missing or invalid. HTTP status is 200.
+- `data.errorCode` `SFX_NOT_FOUND`: this account has no generation for that request id.
+- `data.errorCode` `SFX_INPUT_INVALID`: the request id is blank or longer than 128 characters.

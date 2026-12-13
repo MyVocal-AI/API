@@ -196,6 +196,24 @@
       ]
     },
     {
+      "group": "Sound Effects",
+      "pages": [
+        "guides/sound-effects-quickstart",
+        {
+          "group": "Sound Effects API reference",
+          "pages": [
+            "api-reference/sound-effects/capabilities",
+            "api-reference/sound-effects/quotes",
+            "api-reference/sound-effects/createGeneration",
+            "api-reference/sound-effects/getGeneration",
+            "api-reference/sound-effects/download",
+            "api-reference/sound-effects/listGenerations",
+            "api-reference/sound-effects/findByRequest"
+          ]
+        }
+      ]
+    },
+    {
       "group": "Interpretation",
       "pages": [
         "guides/interpretation-quickstart",

@@ -1,0 +1,94 @@
+---
+title: "List generations"
+api: "GET https://api.myvocal.ai/sound_clone/api/v1/sound-effects/generations"
+description: "List your API and workspace generations, newest first. page starts at 1 and pageSize defaults to 20."
+---
+
+List your API and workspace generations, newest first. page starts at 1 and pageSize defaults to 20.
+
+`GET /sound_clone/api/v1/sound-effects/generations`
+
+### Header
+
+<ParamField header="accessKey" type="string" required>
+  Your API key. See [Authentication](/api-reference/authentication).
+</ParamField>
+
+### Query
+
+<ParamField query="page" type="number">
+  Starts at 1. Defaults to 1.
+</ParamField>
+
+<ParamField query="pageSize" type="number">
+  Defaults to 20. Values from 1 to 100 are accepted.
+</ParamField>
+
+### Response `data`
+
+<ResponseField name="page" type="number">
+  The requested page.
+</ResponseField>
+
+<ResponseField name="pageSize" type="number">
+  The requested page size.
+</ResponseField>
+
+<ResponseField name="total" type="number">
+  Generations owned by this account.
+</ResponseField>
+
+<ResponseField name="items" type="array">
+  Generation objects, newest `createdAt` first. Each item uses the same fields and number types as [Get a generation](/api-reference/sound-effects/getGeneration).
+</ResponseField>
+
+<RequestExample>
+
+```bash
+curl --location 'https://api.myvocal.ai/sound_clone/api/v1/sound-effects/generations?page=1&pageSize=20' \
+--header 'accessKey: <your_api_key>'
+```
+
+</RequestExample>
+
+<ResponseExample>
+
+```json 200 Success
+{
+  "code": 1,
+  "message": "Success",
+  "data": {
+    "page": 1,
+    "pageSize": 20,
+    "total": 1,
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "clientRequestId": "6f1c1f0e0b8a4d1e9c2a7b5d3e1f0842",
+        "status": "SUCCEEDED",
+        "financialState": "SETTLED",
+        "text": "Soft rain on a window, no voices.",
+        "effectiveText": "Soft rain on a window, no voices.",
+        "durationMode": "AUTO",
+        "durationSeconds": null,
+        "durationMs": 1234,
+        "loop": false,
+        "promptInfluence": 0.35,
+        "planKey": "STANDARD",
+        "rateVersion": "sfx-v1",
+        "reservedCharacters": 280,
+        "chargedCharacters": 280,
+        "errorCode": null,
+        "createdAt": "2026-12-13T04:00:00Z"
+      }
+    ]
+  }
+}
+```
+
+</ResponseExample>
+
+### Common errors
+
+- `code` 401: the `accessKey` is missing or invalid. HTTP status is 200.
+- `data.errorCode` `SFX_INPUT_INVALID`: `page` or `pageSize` is outside the accepted range.
